@@ -1,0 +1,6 @@
+.git
+.env
+data
+subgo
+subgo.exe
+*.md

@@ -1,0 +1,172 @@
+openapi: 3.1.0
+info:
+  title: SubGo API
+  version: 1.0.0
+  description: 轻量节点分享与 V2Ray 订阅服务。
+servers:
+  - url: http://localhost:8080
+paths:
+  /healthz:
+    get:
+      summary: 健康检查
+      responses:
+        "200":
+          description: 服务正常
+  /c/:
+    get:
+      summary: 获取 V2Ray Base64 订阅
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: format
+          required: false
+          description: 设为 raw 时返回未编码的 URI 列表。
+          schema:
+            type: string
+            enum: [raw]
+      responses:
+        "200":
+          description: 订阅内容
+          content:
+            text/plain:
+              schema:
+                type: string
+        "404":
+          description: token 错误
+  /api/nodes:
+    get:
+      summary: 查询全部节点
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: 节点列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Node"
+                  total:
+                    type: integer
+    post:
+      summary: 添加一条节点
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uri]
+              properties:
+                uri:
+                  type: string
+                  example: vless://user@example.com:443?security=tls#demo
+      responses:
+        "201":
+          description: 已添加
+        "200":
+          description: 节点已经存在
+        "400":
+          description: URI 无效
+    delete:
+      summary: 删除全部节点
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: 删除结果
+  /api/nodes/{id}:
+    delete:
+      summary: 按 ID 删除节点
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: 已删除
+        "404":
+          description: 节点不存在
+  /api/import:
+    post:
+      summary: 批量导入节点
+      description: 接受 URI 列表、V2Ray Base64 订阅，或 JSON。on-import 策略会自动替换原有节点。
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: replace
+          description: text/plain 导入时设为 true 可替换已有节点。
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+          application/json:
+            schema:
+              type: object
+              properties:
+                uris:
+                  type: array
+                  items:
+                    type: string
+                content:
+                  type: string
+                  description: URI 列表或 Base64 订阅。
+                replace:
+                  type: boolean
+      responses:
+        "200":
+          description: 导入结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          description: 导入内容无效
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Node:
+      type: object
+      required: [id, uri, created_at]
+      properties:
+        id:
+          type: string
+        uri:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    ImportResult:
+      type: object
+      required: [added, skipped, removed, total]
+      properties:
+        added:
+          type: integer
+        skipped:
+          type: integer
+        removed:
+          type: integer
+        total:
+          type: integer

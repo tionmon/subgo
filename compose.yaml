@@ -1,0 +1,37 @@
+services:
+  subgo:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:8080"
+    environment:
+      LISTEN_ADDR: ":8080"
+      DATA_FILE: "/data/nodes.json"
+      SUBSCRIPTION_TOKEN: "${SUBSCRIPTION_TOKEN:?请在 .env 中设置 SUBSCRIPTION_TOKEN}"
+      API_KEY: "${API_KEY:?请在 .env 中设置 API_KEY}"
+      CLEANUP_POLICY: "${CLEANUP_POLICY:-never}"
+      CLEANUP_CHECK_INTERVAL: "${CLEANUP_CHECK_INTERVAL:-1h}"
+    volumes:
+      - subgo-data:/data
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - subgo
+    environment:
+      DOMAIN: "${DOMAIN:-}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  subgo-data:
+  caddy-data:
+  caddy-config:
